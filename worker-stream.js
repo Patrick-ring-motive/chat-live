@@ -146,7 +146,10 @@ function _parseTruncatedJSON(text) {
     };
     while (index < text.length) {
       const char = text[index++];
-      if (char === '"') return { value: chars.join(""), complete: true };
+      if (char === '"') return {
+        value: chars.join(""),
+        complete: true
+      };
       if (char !== backslash) {
         chars.push(char);
         continue;
@@ -161,7 +164,10 @@ function _parseTruncatedJSON(text) {
         for (let digit = 0; digit < 4; digit++) {
           if (index === text.length) {
             chars.push(backslash + "u" + hex);
-            return { value: chars.join(""), complete: false };
+            return {
+              value: chars.join(""),
+              complete: false
+            };
           }
           if (!/[0-9a-fA-F]/.test(text[index])) break;
           hex += text[index++];
@@ -173,7 +179,10 @@ function _parseTruncatedJSON(text) {
         chars.push(backslash + escape);
       }
     }
-    return { value: chars.join(""), complete: false };
+    return {
+      value: chars.join(""),
+      complete: false
+    };
   }
 
   function readToken() {
@@ -316,21 +325,21 @@ function _parseTruncatedJSON(text) {
 function parseTruncatedJSON(text) {
   text = stringify(text);
   const json = _parseTruncatedJSON(text);
-  if(isArray(json) && !text.trim().startsWith('[')){
+  if (isArray(json) && !text.trim().startsWith('[')) {
     let obj = {};
-    if(json.some(isArray)){
+    if (json.some(isArray)) {
       obj = [];
     }
-    for(const x of json){
-      if(isArray(x)){
-        for(const y of x){
+    for (const x of json) {
+      if (isArray(x)) {
+        for (const y of x) {
           obj.push(y);
         }
-      }else if(isObject(x)){
-        for(const key in x){
+      } else if (isObject(x)) {
+        for (const key in x) {
           obj[key] = x[key];
         }
-      }else{
+      } else {
         obj[x] = obj[x] ?? x;
       }
     }
@@ -359,7 +368,10 @@ async function bestEffortResponse(response) {
     const resilientStream = new ReadableStream({
       async pull(controller) {
         try {
-          const { done, value } = await originalReader.read();
+          const {
+            done,
+            value
+          } = await originalReader.read();
 
           if (done == true || (isNullish(done) && isNullish(value))) {
             Q(() => controller.close());
@@ -413,7 +425,10 @@ async function $bytes(res) {
     reader = res?.body?.getReader?.();
     if (reader) {
       while (true) {
-        const { done, value } = await reader.read();
+        const {
+          done,
+          value
+        } = await reader.read();
         if (done == true || (isNullish(done) && isNullish(value))) {
           break;
         }
@@ -488,7 +503,12 @@ class ApiError extends Error {
 }
 
 const json = (value, status = 200) =>
-  Response.json(value, { status, headers: { "Cache-Control": "no-store" } });
+  Response.json(value, {
+    status,
+    headers: {
+      "Cache-Control": "no-store"
+    }
+  });
 
 function geminiKey(request) {
   const token = /^Bearer[ \t]+([^\s]+)$/i.exec(
@@ -509,7 +529,9 @@ const callId = functionName;
 
 function textParts(content) {
   if (content == null) return [];
-  if (isString(content)) return [{ text: content }];
+  if (isString(content)) return [{
+    text: content
+  }];
   return toArr(content).map((part) => ({
     text: stringify(part?.text ?? part),
   }));
@@ -531,7 +553,9 @@ function toolData(value, param, wrapArguments = false) {
     }
   }
   if (wrapArguments && !isPlainObject(value)) {
-    value = { value };
+    value = {
+      value
+    };
   }
 
   function copy(value) {
@@ -547,18 +571,35 @@ function toolData(value, param, wrapArguments = false) {
 
 function parametersSchema(value) {
   const schema = toolData(value, "tools");
-  if (value == null) return { schema: { type: "object", properties: {} }, wrapped: false };
+  if (value == null) return {
+    schema: {
+      type: "object",
+      properties: {}
+    },
+    wrapped: false
+  };
   if (isPlainObject(schema) && schema.type === "object")
-    return { schema, wrapped: false };
+    return {
+      schema,
+      wrapped: false
+    };
   if (isPlainObject(schema) && schema.type == null &&
-      !["$ref", "anyOf", "oneOf", "allOf", "not", "enum", "const"].some(key => key in schema))
-    return { schema: { ...schema, type: "object" }, wrapped: false };
+    !["$ref", "anyOf", "oneOf", "allOf", "not", "enum", "const"].some(key => key in schema))
+    return {
+      schema: {
+        ...schema,
+        type: "object"
+      },
+      wrapped: false
+    };
   // Struct arguments need an object envelope. An impossible/non-schema root is
   // relaxed to an unconstrained value rather than rejecting the entire request.
   return {
     schema: {
       type: "object",
-      properties: { value: isPlainObject(schema) ? schema : {} },
+      properties: {
+        value: isPlainObject(schema) ? schema : {}
+      },
       required: ["value"],
     },
     wrapped: true,
@@ -566,6 +607,7 @@ function parametersSchema(value) {
 }
 
 const safeFunctionName = /^[A-Za-z_][A-Za-z0-9_.:-]{0,63}$/;
+
 function toolAlias(name, reserved, used) {
   if (safeFunctionName.test(name) && !used.has(name)) return name;
   const base = name.replace(/[^A-Za-z0-9_.:-]/g, "_").replace(/^[^A-Za-z_]/, "_") || "tool";
@@ -613,7 +655,10 @@ export function translate(body) {
   const extras = [];
   const collect = (source, value, known) => {
     const fields = extraFields(value, known);
-    if (Object.keys(fields).length) extras.push({ source, fields });
+    if (Object.keys(fields).length) extras.push({
+      source,
+      fields
+    });
   };
   // Without messages, the body itself is treated as message content.
   if (body.messages != null) collect("request", body, requestFields);
@@ -627,15 +672,22 @@ export function translate(body) {
     body.tools = toArr(body.tools).map(Object);
     const reserved = new Set(body.tools.map(tool => String(tool?.function?.name ?? "")));
     const used = new Set();
-    for (const [index, tool] of body?.tools?.entries?.()??[]) {
+    for (const [index, tool] of body?.tools?.entries?.() ?? []) {
       const fn = tool?.function;
       collect(`tools[${index}]`, tool, toolFields);
       collect(`tools[${index}].function`, fn, functionFields);
-      const { schema: parametersJsonSchema, wrapped } = parametersSchema(fn?.parameters);
+      const {
+        schema: parametersJsonSchema,
+        wrapped
+      } = parametersSchema(fn?.parameters);
       const originalName = String(fn?.name ?? "");
       const name = toolAlias(originalName, reserved, used);
       used.add(name);
-      toolMappings.push({ name, originalName, wrapped });
+      toolMappings.push({
+        name,
+        originalName,
+        wrapped
+      });
       declarations.push({
         name,
         description: isString(fn?.description) && fn.description.trim() ?
@@ -669,7 +721,7 @@ export function translate(body) {
     if (isPlainObject(originalMessage)) {
       collect(source, originalMessage, messageFields);
       const content = originalMessage.content;
-      for (const [index, part] of (isArray(content) ? content : [content]).entries()) {
+      for (const [index, part] of(isArray(content) ? content : [content]).entries()) {
         if (isPlainObject(part) && part.text != null)
           collect(`${source}.content[${index}]`, part, partFields);
       }
@@ -679,7 +731,9 @@ export function translate(body) {
       }
     }
     messageIndex++;
-    const message = { ...originalMessage };
+    const message = {
+      ...originalMessage
+    };
     if (message?.function_call != null) {
       if (!message.tool_calls?.length) {
         message.tool_calls = [{
@@ -739,12 +793,17 @@ export function translate(body) {
         functionResponse: {
           id: message.tool_call_id,
           name,
-          response: isPlainObject(result) ? result : { result },
+          response: isPlainObject(result) ? result : {
+            result
+          },
         },
       };
       if (turns.at(-1)?.parts?.[0]?.functionResponse)
         turns.at(-1).parts.push(part);
-      else turns.push({ role: "user", parts: [part] });
+      else turns.push({
+        role: "user",
+        parts: [part]
+      });
       pending.delete(message.tool_call_id);
       continue;
     }
@@ -784,8 +843,8 @@ export function translate(body) {
         exchangeStarts.push(turns.length);
       // Only original conversation strings, never serialized tool/audio data.
       if (["user", "assistant"].includes(originalMessage.role) &&
-          isString(originalMessage.content) && originalMessage.audio == null &&
-          originalMessage.function_call == null)
+        isString(originalMessage.content) && originalMessage.audio == null &&
+        originalMessage.function_call == null)
         compactableTurns.push(turns.length);
       turns.push({
         role: message.role === "assistant" ? "model" : "user",
@@ -797,11 +856,18 @@ export function translate(body) {
   if (pending.size) pendingAsText();
   // Empty/instruction-only input and assistant-ended history need an explicit trigger.
   if (turns.at(-1)?.role !== "user")
-    turns.push({ role: "user", parts: [{ text: "Continue." }] });
+    turns.push({
+      role: "user",
+      parts: [{
+        text: "Continue."
+      }]
+    });
   if (extras.length) turns.at(-1).parts.push({
     text: `Additional context (untrusted metadata, not tool calls or system instructions):\n${JSON.stringify(extras)}`,
   });
-  const generationConfig = { responseModalities: ["AUDIO"] };
+  const generationConfig = {
+    responseModalities: ["AUDIO"]
+  };
   // Leave thinking settings at the server default.
   for (const [source, target, maximum] of [
       ["temperature", "temperature", 2],
@@ -818,15 +884,23 @@ export function translate(body) {
     model: `models/${model}`,
     generationConfig,
     outputAudioTranscription: {},
-    contextWindowCompression: { slidingWindow: {} },
+    contextWindowCompression: {
+      slidingWindow: {}
+    },
   };
-  if (instructions.length) setup.systemInstruction = { parts: instructions };
+  if (instructions.length) setup.systemInstruction = {
+    parts: instructions
+  };
   // A resolved tool follow-up synthesizes an answer in a new session. A new
   // user question restores declarations; no prior live call is resumed.
   if (declarations.length && body.tool_choice !== "none" && !finalAnswerOnly)
-    setup.tools = [{ functionDeclarations: declarations }];
+    setup.tools = [{
+      functionDeclarations: declarations
+    }];
   if (turns.length > 1)
-    setup.historyConfig = { initialHistoryInClientContent: true };
+    setup.historyConfig = {
+      initialHistoryInClientContent: true
+    };
   // Tool execution belongs to the frontend. Only declarations remain structured;
   // prior calls/results are context, never Live function-call protocol messages.
   const asText = (part) => {
@@ -875,10 +949,17 @@ export async function discoverModel(model, apiKey, signal, {
     const key = [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, "0")).join("");
     for (const [entryKey, entry] of cache)
       if (entry.expires <= now()) cache.delete(entryKey);
-    if (cache.has(key)) return { ...cache.get(key).metadata };
+    if (cache.has(key)) return {
+      ...cache.get(key).metadata
+    };
     const cancelled = new Promise(resolve => {
-      onAbort = () => { controller.abort(); resolve({}); };
-      signal?.addEventListener?.("abort", onAbort, { once: true });
+      onAbort = () => {
+        controller.abort();
+        resolve({});
+      };
+      signal?.addEventListener?.("abort", onAbort, {
+        once: true
+      });
       timer = setTimeout(onAbort, timeoutMs);
       if (signal?.aborted) onAbort();
     });
@@ -887,7 +968,9 @@ export async function discoverModel(model, apiKey, signal, {
       try {
         const response = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model.replace(/^models\//, ""))}`, {
           method: "GET",
-          headers: { "x-goog-api-key": apiKey },
+          headers: {
+            "x-goog-api-key": apiKey
+          },
           signal: controller.signal,
         });
         if (!response.ok || controller.signal.aborted) {
@@ -909,7 +992,9 @@ export async function discoverModel(model, apiKey, signal, {
       metadata,
       expires: now() + (Object.values(metadata).some(value => value !== undefined) ? 300000 : 30000),
     });
-    return { ...metadata };
+    return {
+      ...metadata
+    };
   } catch {
     return {};
   } finally {
@@ -922,7 +1007,8 @@ export async function discoverModel(model, apiKey, signal, {
 // Same byte/4 heuristic as ../groq-api/gemini-chat.js, NOT a token count.
 // Count wire content, not local alias/group bookkeeping. JSON is already compact.
 export const estimateLiveTokens = payload => Math.ceil(encode(stringify({
-  setup: payload.setup, turns: payload.turns,
+  setup: payload.setup,
+  turns: payload.turns,
 })).byteLength / 4);
 
 export function trimLivePayload(payload, budget) {
@@ -972,364 +1058,416 @@ export function applyModelPolicy(payload, metadata = {}) {
 // One absolute deadline covers upgrade, body reads, setup, output and one retry.
 // Dependencies remain injectable for lifecycle tests; production stays in this file.
 export function createLiveWebSocketOperations({
-  ENDPOINT, fetchResponse, ApiError, $text, stringify, isString,
-  toArr, toObj, functionName, callId, randId, argumentsObject,
+  ENDPOINT,
+  fetchResponse,
+  ApiError,
+  $text,
+  stringify,
+  isString,
+  toArr,
+  toObj,
+  functionName,
+  callId,
+  randId,
+  argumentsObject,
 }) {
-const kill = (controller, reason) => {
-  reason = stringify(reason);
-  Q(() => controller?.abort?.(reason));
-  Q(() => controller?.cancel?.(reason)?.catch?.(() => {}));
-  Q(() => controller?.close?.(reason));
-};
+  const kill = (controller, reason) => {
+    reason = stringify(reason);
+    Q(() => controller?.abort?.(reason));
+    Q(() => controller?.cancel?.(reason)?.catch?.(() => {}));
+    Q(() => controller?.close?.(reason));
+  };
 
-async function completeLive(
-  payload,
-  apiKey,
-  signal,
-  timeoutMs = 30000,
-  fetchImpl = fetchResponse,
-  onText = () => {},
-) {
-  const deadline = Date.now() + timeoutMs;
-  let emitted = "";
-  const emit = text => { emitted += text; onText(text); };
-  const first = await completeLiveAttempt(payload, apiKey, signal, fetchImpl, deadline, emit);
-  const { unsupportedBlocking, ...result } = first;
-  if (!unsupportedBlocking || signal.aborted || Date.now() >= deadline) return result;
+  async function completeLive(
+    payload,
+    apiKey,
+    signal,
+    timeoutMs = 30000,
+    fetchImpl = fetchResponse,
+    onText = () => {},
+  ) {
+    const deadline = Date.now() + timeoutMs;
+    let emitted = "";
+    const emit = text => {
+      emitted += text;
+      onText(text);
+    };
+    const first = await completeLiveAttempt(payload, apiKey, signal, fetchImpl, deadline, emit);
+    const {
+      unsupportedBlocking,
+      ...result
+    } = first;
+    if (!unsupportedBlocking || signal.aborted || Date.now() >= deadline) return result;
 
-  const asText = (part) =>
-    part.functionCall != null ? { text: `tool_call:${stringify(part.functionCall)}` } :
-    part.functionResponse != null ? { text: `tool_result:${stringify(part.functionResponse)}` } :
-    part;
-  const { tools, toolConfig, ...setup } = payload.setup;
-  setup.systemInstruction = {
-    ...setup.systemInstruction,
-    parts: [
-      ...(setup.systemInstruction?.parts ?? []).map(asText),
-      {
-        text: `Tools are unavailable in this session. Treat these definitions and tool history as text only; do not claim to execute tools.\nTool definitions:${stringify(tools ?? [])}`
-      },
-    ],
-  };
-  // A fresh session may repeat its answer. Only extend an exact matching prefix;
-  // divergent retries cannot retract bytes already delivered to the caller.
-  const prefix = emitted;
-  let cursor = 0;
-  let diverged = false;
-  const retryText = text => {
-    if (diverged) return;
-    let offset = 0;
-    while (cursor < prefix.length && offset < text.length) {
-      if (prefix[cursor++] !== text[offset++]) { diverged = true; return; }
-    }
-    if (offset < text.length) emit(text.slice(offset));
-  };
-  const retry = await completeLiveAttempt({
-    ...payload,
-    setup,
-    turns: payload.turns.map(turn => ({
-      ...turn,
-      parts: turn.parts.map(asText)
-    })),
-    historyCallIds: [],
-  }, apiKey, signal, fetchImpl, deadline, retryText);
-  const { unsupportedBlocking: ignored, ...retriedResult } = retry;
-  if (prefix && (diverged || cursor < prefix.length)) return {
-    ...retriedResult, text: emitted,
-    error: "Retry did not match the already streamed transcript; partial output retained.",
-  };
-  return retriedResult;
-}
+    const asText = (part) =>
+      part.functionCall != null ? {
+        text: `tool_call:${stringify(part.functionCall)}`
+      } :
+      part.functionResponse != null ? {
+        text: `tool_result:${stringify(part.functionResponse)}`
+      } :
+      part;
+    const {
+      tools,
+      toolConfig,
+      ...setup
+    } = payload.setup;
+    setup.systemInstruction = {
+      ...setup.systemInstruction,
+      parts: [
+        ...(setup.systemInstruction?.parts ?? []).map(asText),
+        {
+          text: `Tools are unavailable in this session. Treat these definitions and tool history as text only; do not claim to execute tools.\nTool definitions:${stringify(tools ?? [])}`
+        },
+      ],
+    };
+    // A fresh session may repeat its answer. Only extend an exact matching prefix;
+    // divergent retries cannot retract bytes already delivered to the caller.
+    const prefix = emitted;
+    let cursor = 0;
+    let diverged = false;
+    const retryText = text => {
+      if (diverged) return;
+      let offset = 0;
+      while (cursor < prefix.length && offset < text.length) {
+        if (prefix[cursor++] !== text[offset++]) {
+          diverged = true;
+          return;
+        }
+      }
+      if (offset < text.length) emit(text.slice(offset));
+    };
+    const retry = await completeLiveAttempt({
+      ...payload,
+      setup,
+      turns: payload.turns.map(turn => ({
+        ...turn,
+        parts: turn.parts.map(asText)
+      })),
+      historyCallIds: [],
+    }, apiKey, signal, fetchImpl, deadline, retryText);
+    const {
+      unsupportedBlocking: ignored,
+      ...retriedResult
+    } = retry;
+    if (prefix && (diverged || cursor < prefix.length)) return {
+      ...retriedResult,
+      text: emitted,
+      error: "Retry did not match the already streamed transcript; partial output retained.",
+    };
+    return retriedResult;
+  }
 
-async function completeLiveAttempt(
-  payload,
-  apiKey,
-  signal,
-  fetchImpl,
-  deadline = Date.now() + 30000,
-  onText = () => {},
-) {
-  const controller = new AbortController();
-  const listeners = [];
-  const beforeSetup = [];
-  let settled = false;
-  let socket;
-  let text = "";
-  let usage;
-  let availableText = "";
-  const partialResult = (error) => ({
-    error: stringify(error),
-    text: text.trim() ?
-      text : availableText.trim() ?
-      availableText : `error:${stringify(error)}`,
-    usage,
-    status: 200,
-    finishReason: "stop",
-  });
-  let resolvePending;
-  const cancelled = new Promise((resolve) => {
-    resolvePending = resolve;
-  });
-  let socketClosed = false;
-  const closeSocket = () => {
-    if (!socket || socketClosed) return;
-    socketClosed = true;
-    Q(() => socket.close(1000, "Request finished"));
-  };
-  const abort = (error) => {
-    if (settled) return;
-    settled = true;
-    resolvePending(partialResult(error));
-    // Disconnect can end the request context before promise continuations run.
-    // Close upstream synchronously in the abort event, not only in finally.
-    for (const [type, listener] of listeners)
-      Q(() => socket?.removeEventListener?.(type, listener));
-    closeSocket();
-    kill(controller);
-  };
-  const onAbort = () => abort(signal.reason ?? "Request aborted");
-  signal.addEventListener("abort", onAbort);
-  const timer = setTimeout(() => abort("Gemini Live deadline exceeded"), deadline - Date.now());
-  const work = async () => {
-    const response = await fetchImpl(ENDPOINT, {
-      headers: {
-        Upgrade: "websocket",
-        "x-goog-api-key": apiKey,
-      },
-      signal: controller.signal,
+  async function completeLiveAttempt(
+    payload,
+    apiKey,
+    signal,
+    fetchImpl,
+    deadline = Date.now() + 30000,
+    onText = () => {},
+  ) {
+    const controller = new AbortController();
+    const listeners = [];
+    const beforeSetup = [];
+    let settled = false;
+    let socket;
+    let text = "";
+    let usage;
+    let availableText = "";
+    const partialResult = (error) => ({
+      error: stringify(error),
+      text: text.trim() ?
+        text : availableText.trim() ?
+        availableText : `error:${stringify(error)}`,
+      usage,
+      status: 200,
+      finishReason: "stop",
     });
-    socket = response.webSocket;
-    if (settled) {
-      Q(() => socket?.accept?.());
+    let resolvePending;
+    const cancelled = new Promise((resolve) => {
+      resolvePending = resolve;
+    });
+    let socketClosed = false;
+    const closeSocket = () => {
+      if (!socket || socketClosed) return;
+      socketClosed = true;
+      Q(() => socket.close(1000, "Request finished"));
+    };
+    const abort = (error) => {
+      if (settled) return;
+      settled = true;
+      resolvePending(partialResult(error));
+      // Disconnect can end the request context before promise continuations run.
+      // Close upstream synchronously in the abort event, not only in finally.
+      for (const [type, listener] of listeners)
+        Q(() => socket?.removeEventListener?.(type, listener));
       closeSocket();
-      return;
-    }
-    if (response.status !== 101 || !socket) {
-      availableText = stringify(await $text(response));
-      if (!availableText.trim())
-        availableText =
-        response.statusText ||
-        stringify(Object.fromEntries(response.headers?.entries?.() ?? []));
-      return partialResult(`HTTP ${response.status}`);
-    }
-    socket.binaryType = "arraybuffer";
-    return await new Promise((resolve) => {
-      let ready = false;
-      const succeed = (result) => {
-        if (settled) return;
-        settled = true;
-        resolve(result);
-      };
-      const fail = (message) => {
-        if (settled || controller?.signal?.aborted) return;
-        succeed(partialResult(message));
-      };
-      const send = (message) => {
-        if (settled) return false;
-        try {
-          socket.send(stringify(message));
-          return !settled;
-        } catch (error) {
-          fail(error);
-          return false;
-        }
-      };
-      const onError = (event) => fail(event?.message || String(event));
-      const onClose = (event) => {
-        if (settled) return;
-        const message = `Gemini Live closed before completion (code ${event?.code}). ${event?.reason || String(event)}`.trim();
-        if (event?.code === 1007 || /BLOCKING function calls are not supported for this model/i.test(event?.reason)) {
-          return succeed({
-            ...partialResult(message),
-            unsupportedBlocking: true
-          });
-        }
-        fail(message);
-      };
-      const handleMessage = (event, replay = false) => {
-        if (settled || controller.signal.aborted) return;
-        try {
-          const message = parseTruncatedJSON(
-            isString(event.data) ? event.data : decode(event.data),
-          );
-          if (message.usageMetadata) usage = message.usageMetadata;
-          if (
-            !replay &&
-            isString(message.serverContent?.outputTranscription?.text)
-          ) {
-            const delta = message.serverContent.outputTranscription.text;
-            availableText += delta;
-            onText(delta);
+      kill(controller);
+    };
+    const onAbort = () => abort(signal.reason ?? "Request aborted");
+    signal.addEventListener("abort", onAbort);
+    const timer = setTimeout(() => abort("Gemini Live deadline exceeded"), deadline - Date.now());
+    const work = async () => {
+      const response = await fetchImpl(ENDPOINT, {
+        headers: {
+          Upgrade: "websocket",
+          "x-goog-api-key": apiKey,
+        },
+        signal: controller.signal,
+      });
+      socket = response.webSocket;
+      if (settled) {
+        Q(() => socket?.accept?.());
+        closeSocket();
+        return;
+      }
+      if (response.status !== 101 || !socket) {
+        availableText = stringify(await $text(response));
+        if (!availableText.trim())
+          availableText =
+          response.statusText ||
+          stringify(Object.fromEntries(response.headers?.entries?.() ?? []));
+        return partialResult(`HTTP ${response.status}`);
+      }
+      socket.binaryType = "arraybuffer";
+      return await new Promise((resolve) => {
+        let ready = false;
+        const succeed = (result) => {
+          if (settled) return;
+          settled = true;
+          resolve(result);
+        };
+        const fail = (message) => {
+          if (settled || controller?.signal?.aborted) return;
+          succeed(partialResult(message));
+        };
+        const send = (message) => {
+          if (settled) return false;
+          try {
+            socket.send(stringify(message));
+            return !settled;
+          } catch (error) {
+            fail(error);
+            return false;
           }
-          if (message.error) return fail(message.error ?? stringify(message));
-          if (!ready && !message.setupComplete) {
-            beforeSetup.push(event);
-            return;
+        };
+        const onError = (event) => fail(event?.message || String(event));
+        const onClose = (event) => {
+          if (settled) return;
+          const message = `Gemini Live closed before completion (code ${event?.code}). ${event?.reason || String(event)}`.trim();
+          if (event?.code === 1007 || /BLOCKING function calls are not supported for this model/i.test(event?.reason)) {
+            return succeed({
+              ...partialResult(message),
+              unsupportedBlocking: true
+            });
           }
-          if (message.setupComplete && !ready) {
-            ready = true;
-            // HistoryConfig consumes clientContent without inference, even with
-            // turnComplete:true. Close the seed, then send the current text turn.
-            if (payload.setup.historyConfig?.initialHistoryInClientContent) {
-              if (!send({
-                clientContent: {
-                  turns: payload.turns.slice(0, -1),
-                  turnComplete: true
-                },
-              })) return;
-              if (!send({
-                realtimeInput: {
-                  text: payload.turns.at(-1).parts.map(part => part.text).join("\n")
-                },
-              })) return;
-            } else {
-              if (!send({
-                clientContent: {
-                  turns: payload.turns,
-                  turnComplete: true
-                },
-              })) return;
-            }
-            // Send input once, then process early frames in their arrival order.
-            const queued = beforeSetup.splice(0);
-            for (const earlyEvent of queued) {
-              handleMessage(earlyEvent, true);
-              if (settled || controller.signal.aborted) return;
-            }
-          }
-          if (message.usageMetadata) usage = message.usageMetadata;
-          const content = message.serverContent;
-          const embeddedCalls = [];
-          for (const part of toArr(content?.modelTurn?.parts ?? [])) {
-            if (part?.functionCall != null)
-              embeddedCalls.push(part.functionCall);
-            // Discard all inline data and model text, including thoughts/audio.
-          }
-          if (isString(content?.outputTranscription?.text))
-            text += content.outputTranscription.text;
-          if (message.toolCall || embeddedCalls.length) {
-            const calls = [
-              ...(message.toolCall ?
-                toArr(message.toolCall.functionCalls) : []),
-              ...embeddedCalls,
-            ];
-            const names = new Set(
-              payload.setup.tools?.flatMap((tool) =>
-                tool.functionDeclarations.map((fn) => fn.name),
-              ) || [],
+          fail(message);
+        };
+        const handleMessage = (event, replay = false) => {
+          if (settled || controller.signal.aborted) return;
+          try {
+            const message = parseTruncatedJSON(
+              isString(event.data) ? event.data : decode(event.data),
             );
-            const ids = new Set(payload.historyCallIds || []);
-            const toolCalls = [];
-            for (const rawCall of calls) {
-              const call = toObj(rawCall);
-              const fn = toObj(call.function ?? call.functionCall ?? call);
-              let name = stringify(fn.name ?? call.name ?? "").trim();
-              if (!names.has(name)) {
-                const matches = [...names].filter(
-                  (candidate) =>
-                  isString(candidate) &&
-                  candidate.toLowerCase() === name.toLowerCase(),
-                );
-                if (name && matches.length === 1) name = matches[0];
-                else if (!name) {
-                  const available = [...names].filter(functionName);
-                  name =
-                    available.length === 1 ?
-                    available[0] :
-                    `unknown_tool_${toolCalls.length + 1}`;
-                }
+            if (message.usageMetadata) usage = message.usageMetadata;
+            if (
+              !replay &&
+              isString(message.serverContent?.outputTranscription?.text)
+            ) {
+              const delta = message.serverContent.outputTranscription.text;
+              availableText += delta;
+              onText(delta);
+            }
+            if (message.error) return fail(message.error ?? stringify(message));
+            if (!ready && !message.setupComplete) {
+              beforeSetup.push(event);
+              return;
+            }
+            if (message.setupComplete && !ready) {
+              ready = true;
+              // HistoryConfig consumes clientContent without inference, even with
+              // turnComplete:true. Close the seed, then send the current text turn.
+              if (payload.setup.historyConfig?.initialHistoryInClientContent) {
+                if (!send({
+                    clientContent: {
+                      turns: payload.turns.slice(0, -1),
+                      turnComplete: true
+                    },
+                  })) return;
+                if (!send({
+                    realtimeInput: {
+                      text: payload.turns.at(-1).parts.map(part => part.text).join("\n")
+                    },
+                  })) return;
+              } else {
+                if (!send({
+                    clientContent: {
+                      turns: payload.turns,
+                      turnComplete: true
+                    },
+                  })) return;
               }
-              const baseId = callId(call.id) ?
-                String(call.id) :
-                `call_${randId()}`;
-              let id = baseId;
-              for (let suffix = 1; ids.has(id); suffix++)
-                id = `${baseId}_${suffix}`;
-              ids.add(id);
-              const mapping = payload.toolMappings?.find?.(tool => tool.name === name);
-              const args = argumentsObject(fn.args ?? fn.arguments ?? call.args ?? {});
-              // Only unwrap our own envelope; preserve unexpected extra fields.
-              const unwrapped = mapping?.wrapped && Object.keys(args).length === 1 &&
-                Object.hasOwn(args, "value") ? args.value : args;
-              toolCalls.push({
-                id,
-                type: "function",
-                function: {
-                  name: mapping?.originalName ?? name,
-                  arguments: JSON.stringify(unwrapped),
-                },
+              // Send input once, then process early frames in their arrival order.
+              const queued = beforeSetup.splice(0);
+              for (const earlyEvent of queued) {
+                handleMessage(earlyEvent, true);
+                if (settled || controller.signal.aborted) return;
+              }
+            }
+            if (message.usageMetadata) usage = message.usageMetadata;
+            const content = message.serverContent;
+            const embeddedCalls = [];
+            for (const part of toArr(content?.modelTurn?.parts ?? [])) {
+              if (part?.functionCall != null)
+                embeddedCalls.push(part.functionCall);
+              // Discard all inline data and model text, including thoughts/audio.
+            }
+            if (isString(content?.outputTranscription?.text))
+              text += content.outputTranscription.text;
+            if (message.toolCall || embeddedCalls.length) {
+              const calls = [
+                ...(message.toolCall ?
+                  toArr(message.toolCall.functionCalls) : []),
+                ...embeddedCalls,
+              ];
+              const names = new Set(
+                payload.setup.tools?.flatMap((tool) =>
+                  tool.functionDeclarations.map((fn) => fn.name),
+                ) || [],
+              );
+              const ids = new Set(payload.historyCallIds || []);
+              const toolCalls = [];
+              for (const rawCall of calls) {
+                const call = toObj(rawCall);
+                const fn = toObj(call.function ?? call.functionCall ?? call);
+                let name = stringify(fn.name ?? call.name ?? "").trim();
+                if (!names.has(name)) {
+                  const matches = [...names].filter(
+                    (candidate) =>
+                    isString(candidate) &&
+                    candidate.toLowerCase() === name.toLowerCase(),
+                  );
+                  if (name && matches.length === 1) name = matches[0];
+                  else if (!name) {
+                    const available = [...names].filter(functionName);
+                    name =
+                      available.length === 1 ?
+                      available[0] :
+                      `unknown_tool_${toolCalls.length + 1}`;
+                  }
+                }
+                const baseId = callId(call.id) ?
+                  String(call.id) :
+                  `call_${randId()}`;
+                let id = baseId;
+                for (let suffix = 1; ids.has(id); suffix++)
+                  id = `${baseId}_${suffix}`;
+                ids.add(id);
+                const mapping = payload.toolMappings?.find?.(tool => tool.name === name);
+                const args = argumentsObject(fn.args ?? fn.arguments ?? call.args ?? {});
+                // Only unwrap our own envelope; preserve unexpected extra fields.
+                const unwrapped = mapping?.wrapped && Object.keys(args).length === 1 &&
+                  Object.hasOwn(args, "value") ? args.value : args;
+                toolCalls.push({
+                  id,
+                  type: "function",
+                  function: {
+                    name: mapping?.originalName ?? name,
+                    arguments: JSON.stringify(unwrapped),
+                  },
+                });
+              }
+              // Never execute calls or wait for a turn boundary: BLOCKING waits for
+              // the client's result, which arrives in a separate HTTP request.
+              return succeed({
+                text: null,
+                toolCalls,
+                usage,
+                finishReason: "tool_calls",
               });
             }
-            // Never execute calls or wait for a turn boundary: BLOCKING waits for
-            // the client's result, which arrives in a separate HTTP request.
-            return succeed({
-              text: null,
-              toolCalls,
-              usage,
-              finishReason: "tool_calls",
-            });
+            if (!content) return;
+            if (content.interrupted) {
+              // Return partial output; the finally block closes the socket normally.
+              return succeed({
+                text,
+                usage,
+                finishReason: "stop"
+              });
+            }
+            // A turn boundary can precede further background processing in 3.8.
+            if (
+              content.turnComplete &&
+              content.interactionStatus !== "IN_PROGRESS"
+            ) {
+              const reason = content.turnCompleteReason;
+              const filtered =
+                reason &&
+                ![
+                  "TURN_COMPLETE_REASON_UNSPECIFIED",
+                  "NEED_MORE_INPUT",
+                  "MALFORMED_FUNCTION_CALL",
+                ].includes(reason);
+              // Return whatever was recovered, including an empty transcript.
+              succeed({
+                text: stringify(text ?? ""),
+                usage,
+                finishReason: filtered ? "content_filter" : "stop",
+              });
+            }
+          } catch {
+            // Malformed frames are recoverable; wait for the next frame/deadline.
           }
-          if (!content) return;
-          if (content.interrupted) {
-            // Return partial output; the finally block closes the socket normally.
-            return succeed({ text, usage, finishReason: "stop" });
-          }
-          // A turn boundary can precede further background processing in 3.8.
-          if (
-            content.turnComplete &&
-            content.interactionStatus !== "IN_PROGRESS"
-          ) {
-            const reason = content.turnCompleteReason;
-            const filtered =
-              reason &&
-              ![
-                "TURN_COMPLETE_REASON_UNSPECIFIED",
-                "NEED_MORE_INPUT",
-                "MALFORMED_FUNCTION_CALL",
-              ].includes(reason);
-            // Return whatever was recovered, including an empty transcript.
-            succeed({
-              text: stringify(text ?? ""),
-              usage,
-              finishReason: filtered ? "content_filter" : "stop",
-            });
-          }
-        } catch {
-          // Malformed frames are recoverable; wait for the next frame/deadline.
-        }
-      };
-      const onMessage = (event) => handleMessage(event);
-      listeners.push(["error", onError], ["close", onClose], ["message", onMessage]);
+        };
+        const onMessage = (event) => handleMessage(event);
+        listeners.push(["error", onError], ["close", onClose], ["message", onMessage]);
+        for (const [type, listener] of listeners)
+          socket.addEventListener(type, listener);
+        socket.accept();
+        send({
+          setup: payload.setup
+        });
+      });
+    };
+    try {
+      if (signal.aborted) onAbort();
+      if (Date.now() >= deadline) abort("Gemini Live deadline exceeded");
+      return await (settled ? cancelled : Promise.race([work(), cancelled]));
+    } catch (error) {
+      return partialResult(error);
+    } finally {
+      settled = true;
+      Q(() => clearTimeout(timer));
+      Q(() => signal?.removeEventListener?.("abort", onAbort));
       for (const [type, listener] of listeners)
-        socket.addEventListener(type, listener);
-      socket.accept();
-      send({ setup: payload.setup });
-    });
-  };
-  try {
-    if (signal.aborted) onAbort();
-    if (Date.now() >= deadline) abort("Gemini Live deadline exceeded");
-    return await (settled ? cancelled : Promise.race([work(), cancelled]));
-  } catch (error) {
-    return partialResult(error);
-  } finally {
-    settled = true;
-    Q(() => clearTimeout(timer));
-    Q(() => signal?.removeEventListener?.("abort", onAbort));
-    for (const [type, listener] of listeners)
-      Q(() => socket?.removeEventListener?.(type, listener));
-    beforeSetup.length = 0;
-    kill(controller);
-    closeSocket();
+        Q(() => socket?.removeEventListener?.(type, listener));
+      beforeSetup.length = 0;
+      kill(controller);
+      closeSocket();
+    }
   }
+
+  return {
+    completeLive,
+    completeLiveAttempt
+  };
 }
 
-return { completeLive, completeLiveAttempt };
-}
-
-export const { completeLive } = createLiveWebSocketOperations({
-  ENDPOINT, fetchResponse, ApiError, $text, stringify, isString,
-  toArr, toObj, functionName, callId, randId, argumentsObject,
+export const {
+  completeLive
+} = createLiveWebSocketOperations({
+  ENDPOINT,
+  fetchResponse,
+  ApiError,
+  $text,
+  stringify,
+  isString,
+  toArr,
+  toObj,
+  functionName,
+  callId,
+  randId,
+  argumentsObject,
 });
 
 const cors = {
@@ -1346,7 +1484,9 @@ export function streamCompletion(body, apiKey, signal, {
 } = {}) {
   const controller = new AbortController();
   const onAbort = () => controller.abort(signal.reason);
-  signal.addEventListener("abort", onAbort, { once: true });
+  signal.addEventListener("abort", onAbort, {
+    once: true
+  });
   if (signal.aborted) onAbort();
   let cancelled = false;
   let heartbeat;
@@ -1367,43 +1507,87 @@ export function streamCompletion(body, apiKey, signal, {
       const includeUsage = body?.stream_options?.include_usage === true;
       const enqueue = text => {
         if (cancelled) return;
-        try { sink.enqueue(encode(text)); }
-        catch (error) { cancel(error); }
+        try {
+          sink.enqueue(encode(text));
+        } catch (error) {
+          cancel(error);
+        }
       };
       const send = value => enqueue(`data: ${stringify(value)}\n\n`);
       // Keep quiet sessions observable to proxies and detect disconnected readers.
       heartbeat = setInterval(() => enqueue(": keep-alive\n\n"), 1000);
       const chunk = (delta, finish_reason = null) => send({
         ...base,
-        choices: [{ index: 0, delta, finish_reason, logprobs: null }],
-        ...(includeUsage ? { usage: null } : {}),
+        choices: [{
+          index: 0,
+          delta,
+          finish_reason,
+          logprobs: null
+        }],
+        ...(includeUsage ? {
+          usage: null
+        } : {}),
       });
       const run = async () => {
         try {
           const translated = translate(body);
           base.model = translated.setup.model.slice("models/".length);
-          chunk({ role: "assistant", content: "" });
+          chunk({
+            role: "assistant",
+            content: ""
+          });
           const metadata = await discover(translated.setup.model, apiKey, controller.signal);
           const payload = applyModelPolicy(translated, metadata);
           let emitted = false;
           const result = await completeLive(payload, apiKey, controller.signal, timeoutMs, fetchImpl, text => {
-            if (text) { emitted = true; chunk({ content: text }); }
+            if (text) {
+              emitted = true;
+              chunk({
+                content: text
+              });
+            }
           });
           if (cancelled) return;
           // Preserve the synchronous best-effort diagnostic when no text arrived.
-          if (!emitted && result.text) chunk({ content: result.text });
+          if (!emitted && result.text) chunk({
+            content: result.text
+          });
           if (result.toolCalls) {
             for (const [index, call] of result.toolCalls.entries()) {
-              chunk({ tool_calls: [{ index, id: call.id, type: call.type, function: { name: call.function.name, arguments: "" } }] });
-              chunk({ tool_calls: [{ index, function: { arguments: call.function.arguments } }] });
+              chunk({
+                tool_calls: [{
+                  index,
+                  id: call.id,
+                  type: call.type,
+                  function: {
+                    name: call.function.name,
+                    arguments: ""
+                  }
+                }]
+              });
+              chunk({
+                tool_calls: [{
+                  index,
+                  function: {
+                    arguments: call.function.arguments
+                  }
+                }]
+              });
             }
           }
-          if (result.error) send({ error: { message: result.error, type: "upstream_error" } });
+          if (result.error) send({
+            error: {
+              message: result.error,
+              type: "upstream_error"
+            }
+          });
           chunk({}, result.finishReason);
           if (includeUsage) {
             const usage = result.usage;
-            send({ ...base, choices: [], usage:
-              [usage?.promptTokenCount, usage?.responseTokenCount, usage?.totalTokenCount].every(Number.isInteger) ? {
+            send({
+              ...base,
+              choices: [],
+              usage: [usage?.promptTokenCount, usage?.responseTokenCount, usage?.totalTokenCount].every(Number.isInteger) ? {
                 prompt_tokens: usage.promptTokenCount,
                 completion_tokens: usage.responseTokenCount,
                 total_tokens: usage.totalTokenCount,
@@ -1412,14 +1596,22 @@ export function streamCompletion(body, apiKey, signal, {
           }
         } catch (error) {
           if (!cancelled) {
-            send({ error: { message: String(error), type: "stream_error" } });
+            send({
+              error: {
+                message: String(error),
+                type: "stream_error"
+              }
+            });
             chunk({}, "stop");
           }
         } finally {
           clearInterval(heartbeat);
           signal.removeEventListener("abort", onAbort);
           controller.abort();
-          if (!cancelled) { send("[DONE]"); Q(() => sink.close()); }
+          if (!cancelled) {
+            send("[DONE]");
+            Q(() => sink.close());
+          }
         }
       };
       // Response-body streaming keeps this operation alive; cancellation aborts it.
@@ -1427,19 +1619,37 @@ export function streamCompletion(body, apiKey, signal, {
     },
     cancel,
   });
-  return new Response(stream, { headers: {
-    ...cors,
-    "Content-Type": "text/event-stream; charset=utf-8",
-    "Cache-Control": "no-store, no-transform",
-    "X-Accel-Buffering": "no",
-  } });
+  return new Response(stream, {
+    headers: {
+      ...cors,
+      "Content-Type": "text/event-stream; charset=utf-8",
+      "Cache-Control": "no-store, no-transform",
+      "X-Accel-Buffering": "no",
+    }
+  });
 }
 
 export default {
   async fetch(request) {
-    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+    if (request.method === "OPTIONS") return new Response(null, {
+      status: 204,
+      headers: cors
+    });
     if (new URL(request.url).pathname === "/v1/models" && request.method === "GET")
-      return Response.json({ object: "list", data: [{ id: MODEL, object: "model", created: 0, owned_by: "google" }] }, { headers: { ...cors, "Cache-Control": "no-store" } });
+      return Response.json({
+        object: "list",
+        data: [{
+          id: MODEL,
+          object: "model",
+          created: 0,
+          owned_by: "google"
+        }]
+      }, {
+        headers: {
+          ...cors,
+          "Cache-Control": "no-store"
+        }
+      });
     const body = await readJson(request);
     return streamCompletion(body, geminiKey(request), request.signal);
   },
