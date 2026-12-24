@@ -96,10 +96,11 @@ const stringify = (value) => {
 
 const decoder = new TextDecoder();
 const _decode = decoder.decode.bind(decoder);
-const decode = bytes =>
-  Q(() => _decode(bytes)) ??
-  Q(() => _decode(new Uint8Array(bytes))) ??
-  stringify(bytes);
+const decode = (value) =>
+  Q(() => {
+    const bytes = toBytes(value);
+    return bytes && _decode(bytes);
+  }) ?? stringify(value);
 
 const byteLengthGetter = (C) =>
   Q(() => Object.getOwnPropertyDescriptor(C.prototype, "byteLength").get);
@@ -125,14 +126,14 @@ const encode = text =>
   Q(() => toBytes(text)) ??
   _encode(stringify(text));
 
+// Depends on your decode, isArray and isObject.
 function _parseTruncatedJSON(text) {
-  text = stringify(text);
-
   const backslash = String.fromCharCode(92);
   const stack = [];
   let index = 0;
   let result;
   let hasRoot = false;
+  let implicitRoot = false; // result is a list of sibling roots
 
   function isWhitespace(char) {
     const code = char?.charCodeAt(0);
@@ -146,9 +147,7 @@ function _parseTruncatedJSON(text) {
   }
 
   function skipWhitespace() {
-    while (index < text.length && isWhitespace(text[index])) {
-      index++;
-    }
+    while (index < text.length && isWhitespace(text[index])) index++;
   }
 
   function readString() {
@@ -164,12 +163,10 @@ function _parseTruncatedJSON(text) {
       r: String.fromCharCode(13),
       t: String.fromCharCode(9),
     };
+    const finish = (complete) => ({ value: chars.join(""), complete });
     while (index < text.length) {
       const char = text[index++];
-      if (char === '"') return {
-        value: chars.join(""),
-        complete: true
-      };
+      if (char === '"') return finish(true);
       if (char !== backslash) {
         chars.push(char);
         continue;
@@ -181,28 +178,22 @@ function _parseTruncatedJSON(text) {
       const escape = text[index++];
       if (escape === "u") {
         let hex = "";
-        for (let digit = 0; digit < 4; digit++) {
-          if (index === text.length) {
-            chars.push(backslash + "u" + hex);
-            return {
-              value: chars.join(""),
-              complete: false
-            };
-          }
-          if (!/[0-9a-fA-F]/.test(text[index])) break;
+        while (hex.length < 4 && /[0-9a-fA-F]/.test(text[index] ?? "")) {
           hex += text[index++];
         }
-        chars.push(String.fromCharCode(parseInt(hex.padStart(4, "0"), 16)));
+        // Incomplete or invalid escapes are kept literally.
+        chars.push(
+          hex.length === 4
+            ? String.fromCharCode(parseInt(hex, 16))
+            : backslash + "u" + hex,
+        );
       } else if (Object.hasOwn(escapes, escape)) {
         chars.push(escapes[escape]);
       } else {
         chars.push(backslash + escape);
       }
     }
-    return {
-      value: chars.join(""),
-      complete: false
-    };
+    return finish(false);
   }
 
   function readToken() {
@@ -220,12 +211,11 @@ function _parseTruncatedJSON(text) {
   function readScalar() {
     if (text[index] === '"') return readString().value;
     const token = readToken();
-    if (token[0] === "t") return true;
-    if (token[0] === "f") return false;
-    if (token[0] === "n") return null;
-    if (token === "-") return null;
-    const number = parseFloat(token);
-    return Number.isNaN(number) ? token : number;
+    if ("true".startsWith(token)) return true;
+    if ("false".startsWith(token)) return false;
+    if ("null".startsWith(token) || token === "-") return null;
+    const numeric = /^-?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d*)?$/;
+    return numeric.test(token) ? parseFloat(token) : token;
   }
 
   function attach(value) {
@@ -233,9 +223,10 @@ function _parseTruncatedJSON(text) {
     if (!parent) {
       result = value;
       hasRoot = true;
-    } else if (parent.kind === "array") {
+      return;
+    }
+    if (parent.kind === "array") {
       parent.value.push(value);
-      parent.state = "separator";
     } else {
       // Assignment would invoke the inherited __proto__ setter.
       Object.defineProperty(parent.value, parent.key, {
@@ -244,39 +235,39 @@ function _parseTruncatedJSON(text) {
         configurable: true,
         writable: true,
       });
-      parent.state = "separator";
     }
+    parent.state = "separator";
   }
+
+  const awaitingValue = (frame) =>
+    frame?.kind === "object" &&
+    (frame.state === "colon" || frame.state === "value");
 
   while (true) {
     skipWhitespace();
     let frame = stack[stack.length - 1];
     if (index === text.length) {
-      if (
-        frame?.kind === "object" &&
-        (frame.state === "colon" || frame.state === "value")
-      ) {
-        attach(null);
-      }
+      if (awaitingValue(frame)) attach(null);
       return result;
     }
     const char = text[index];
 
     // Either closer ends the current frame. Unmatched closers are ignored.
     if (char === "]" || char === "}") {
-      if (
-        frame?.kind === "object" &&
-        (frame.state === "colon" || frame.state === "value")
-      ) {
-        attach(null);
-      }
+      if (awaitingValue(frame)) attach(null);
       stack.pop();
       index++;
       continue;
     }
 
     if (!frame && hasRoot && char !== "," && char !== ":") {
-      if (result === null || typeof result !== "object") result = [result];
+      const isContainer = char === "{" || char === "[";
+      const isPrimitiveRoot = result === null || typeof result !== "object";
+      // A second container is a sibling, never a key or child of the first.
+      if (!implicitRoot && (isPrimitiveRoot || isContainer)) {
+        result = [result];
+        implicitRoot = true;
+      }
       frame = {
         kind: isArray(result) ? "array" : "object",
         value: result,
@@ -287,13 +278,9 @@ function _parseTruncatedJSON(text) {
 
     if (char === ",") {
       if (
-        frame?.kind === "object" &&
-        (frame.state === "colon" || frame.state === "value")
-      ) {
-        attach(null);
-      } else if (
-        frame?.kind === "array" &&
-        (frame.state === "first" || frame.state === "value")
+        awaitingValue(frame) ||
+        (frame?.kind === "array" &&
+          (frame.state === "first" || frame.state === "value"))
       ) {
         attach(null);
       }
@@ -307,25 +294,24 @@ function _parseTruncatedJSON(text) {
       continue;
     }
 
-    if (frame?.state === "separator")
+    if (frame?.state === "separator") {
       frame.state = frame.kind === "array" ? "value" : "key";
+    }
     if (
       frame?.kind === "object" &&
-      (frame?.state === "first" || frame?.state === "key")
+      (frame.state === "first" || frame.state === "key")
     ) {
       // Structural openers in a key slot are literal one-character keys.
       frame.key =
-        char === '"' ?
-        readString().value :
-        char === "{" || char === "[" ?
-        text[index++] :
-        readToken();
+        char === '"'
+          ? readString().value
+          : char === "{" || char === "["
+            ? text[index++]
+            : readToken();
       frame.state = "colon";
       continue;
     }
-    if (frame?.state === "colon") {
-      frame.state = "value";
-    }
+    if (frame?.state === "colon") frame.state = "value";
 
     if (char === "{" || char === "[") {
       const value = char === "{" ? {} : [];
@@ -342,30 +328,33 @@ function _parseTruncatedJSON(text) {
   }
 }
 
-function parseTruncatedJSON(text) {
-  text = stringify(text);
+function parseTruncatedJSON(input) {
+  const text = decode(input);
   const json = _parseTruncatedJSON(text);
-  if (isArray(json) && !text.trim().startsWith('[')) {
-    let obj = {};
-    if (json.some(isArray)) {
-      obj = [];
+  if (json === undefined) return {};
+  if (!isArray(json) || text.trim().startsWith("[")) return json;
+
+  const obj = json.some(isArray) ? [] : {};
+  const put = (key, value) => {
+    // Never let parsed data resize an array.
+    if (isArray(obj) && key === "length") return;
+    Object.defineProperty(obj, key, {
+      value,
+      enumerable: true,
+      configurable: true,
+      writable: true,
+    });
+  };
+  for (const x of json) {
+    if (isArray(x)) {
+      for (const y of x) obj.push(y);
+    } else if (isObject(x)) {
+      for (const key in x) put(key, x[key]);
+    } else if (!Object.hasOwn(obj, x)) {
+      put(x, x);
     }
-    for (const x of json) {
-      if (isArray(x)) {
-        for (const y of x) {
-          obj.push(y);
-        }
-      } else if (isObject(x)) {
-        for (const key in x) {
-          obj[key] = x[key];
-        }
-      } else {
-        obj[x] = obj[x] ?? x;
-      }
-    }
-    return obj;
   }
-  return json;
+  return obj;
 }
 
 const safeStatusText = (value) =>
