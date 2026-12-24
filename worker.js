@@ -71,9 +71,11 @@ const isObject = (value) => typeof value === "object" && value !== null;
 const randId = () =>
   Q(() => crypto.randomUUID()) ?? String(Math.random()).replace("0.", "");
 
+const isPrimitive = (v) => v !== Object(v);
+
 const stringify = (value) => {
   try {
-    if (isString(value)) return String(value);
+    if (isPrimitive(value)||isString(value)) return String(value);
     return String(JSON.stringify(flattenObject(value)));
   } catch {
     try {
@@ -99,10 +101,28 @@ const decode = bytes =>
   Q(() => _decode(new Uint8Array(bytes))) ??
   stringify(bytes);
 
+const byteLengthGetter = (C) =>
+  Q(() => Object.getOwnPropertyDescriptor(C.prototype, "byteLength").get);
+
+const bufferGetters = [
+  byteLengthGetter(globalThis.ArrayBuffer),
+  byteLengthGetter(globalThis.SharedArrayBuffer),
+].filter(Boolean);
+
+const isBuffer = (v) =>
+  bufferGetters.some((get) => Q(() => (get.call(v), true)));
+
+const toBytes = (v) => {
+  if (ArrayBuffer.isView(v)) {
+    return new Uint8Array(v.buffer, v.byteOffset, v.byteLength);
+  }
+  if (isBuffer(v)) return new Uint8Array(v);
+};
+
 const encoder = new TextEncoder();
 const _encode = encoder.encode.bind(encoder);
 const encode = text =>
-  Q(() => !isString(text) ? new Uint8Array(text) : undefined) ??
+  Q(() => toBytes(text)) ??
   _encode(stringify(text));
 
 function _parseTruncatedJSON(text) {
