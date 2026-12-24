@@ -359,7 +359,7 @@ function parseTruncatedJSON(input) {
 
 const safeStatusText = (value) =>
   Q(() => {
-    const bytes = encode(String(value)).slice(0, 200);
+    const bytes = encode(value).slice(0, 200);
     const latin1 = String.fromCharCode(...bytes);
     const flat = JSON.stringify(latin1.replaceAll(/\s+/g, " "));
     return flat.replaceAll(String.fromCharCode(127), "DEL");
@@ -385,7 +385,7 @@ async function bestEffortResponse(response) {
           if (done == true || (isNullish(done) && isNullish(value))) {
             Q(() => controller.close());
           } else {
-            controller.enqueue(value);
+            controller.enqueue(encode(value));
           }
         } catch (streamError) {
           // A mid-stream network drop or timeout caught here!
@@ -441,7 +441,7 @@ async function $bytes(res) {
         if (done == true || (isNullish(done) && isNullish(value))) {
           break;
         }
-        chunks.push(value);
+        chunks.push(encode(value));
       }
     }
   } catch (e) {
