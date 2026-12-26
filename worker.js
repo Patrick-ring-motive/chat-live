@@ -75,7 +75,7 @@ const isPrimitive = (v) => v !== Object(v);
 
 const stringify = (value) => {
   try {
-    if (isPrimitive(value)||isString(value)) return String(value);
+    if (isPrimitive(value) || isString(value)) return String(value);
     return String(JSON.stringify(flattenObject(value)));
   } catch {
     try {
@@ -163,7 +163,10 @@ function _parseTruncatedJSON(text) {
       r: String.fromCharCode(13),
       t: String.fromCharCode(9),
     };
-    const finish = (complete) => ({ value: chars.join(""), complete });
+    const finish = (complete) => ({
+      value: chars.join(""),
+      complete
+    });
     while (index < text.length) {
       const char = text[index++];
       if (char === '"') return finish(true);
@@ -183,9 +186,9 @@ function _parseTruncatedJSON(text) {
         }
         // Incomplete or invalid escapes are kept literally.
         chars.push(
-          hex.length === 4
-            ? String.fromCharCode(parseInt(hex, 16))
-            : backslash + "u" + hex,
+          hex.length === 4 ?
+          String.fromCharCode(parseInt(hex, 16)) :
+          backslash + "u" + hex,
         );
       } else if (Object.hasOwn(escapes, escape)) {
         chars.push(escapes[escape]);
@@ -303,11 +306,11 @@ function _parseTruncatedJSON(text) {
     ) {
       // Structural openers in a key slot are literal one-character keys.
       frame.key =
-        char === '"'
-          ? readString().value
-          : char === "{" || char === "["
-            ? text[index++]
-            : readToken();
+        char === '"' ?
+        readString().value :
+        char === "{" || char === "[" ?
+        text[index++] :
+        readToken();
       frame.state = "colon";
       continue;
     }
