@@ -94,14 +94,6 @@ const stringify = (value) => {
   }
 };
 
-const decoder = new TextDecoder();
-const _decode = decoder.decode.bind(decoder);
-const decode = (value) =>
-  Q(() => {
-    const bytes = toBytes(value);
-    return bytes && _decode(bytes);
-  }) ?? stringify(value);
-
 const byteLengthGetter = (C) =>
   Q(() => Object.getOwnPropertyDescriptor(C.prototype, "byteLength").get);
 
@@ -119,6 +111,16 @@ const toBytes = (v) => {
   }
   if (isBuffer(v)) return new Uint8Array(v);
 };
+
+
+const decoder = new TextDecoder();
+const _decode = decoder.decode.bind(decoder);
+const decode = (value) =>
+  Q(() => {
+    const bytes = toBytes(value);
+    return bytes && _decode(bytes);
+  }) ?? stringify(value);
+
 
 const encoder = new TextEncoder();
 const _encode = encoder.encode.bind(encoder);
