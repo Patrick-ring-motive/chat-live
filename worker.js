@@ -112,7 +112,6 @@ const toBytes = (v) => {
   if (isBuffer(v)) return new Uint8Array(v);
 };
 
-
 const decoder = new TextDecoder();
 const _decode = decoder.decode.bind(decoder);
 const decode = (value) =>
@@ -120,7 +119,6 @@ const decode = (value) =>
     const bytes = toBytes(value);
     return bytes && _decode(bytes);
   }) ?? stringify(value);
-
 
 const encoder = new TextEncoder();
 const _encode = encoder.encode.bind(encoder);
